@@ -1,0 +1,21 @@
+server:
+  address: 0.0.0.0
+  port: 8080
+  servlet:
+    context-path: /api
+    session:
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        same-site: LAX
+
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/2024011349?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: wangmeng2005
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
