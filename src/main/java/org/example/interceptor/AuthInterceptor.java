@@ -1,0 +1,78 @@
+package org.example.interceptor;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.util.Result;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.ModelAndView;
+
+//import javax.servlet.http.HttpServletRequest;
+//import javax.servlet.http.HttpServletResponse;
+//import javax.servlet.http.HttpSession;
+
+ import jakarta.servlet.http.HttpServletRequest;
+ import jakarta.servlet.http.HttpServletResponse;
+ import jakarta.servlet.http.HttpSession;
+
+@Component
+public class AuthInterceptor implements HandlerInterceptor {
+
+    // jackson序列化工具，用来把Result对象转成json返回给前端
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    /**
+     * 前置拦截：controller执行【之前】执行
+     * 返回true：放行，继续去执行controller
+     * 返回false：拦截，不再进入controller
+     */
+    @Override
+    public boolean preHandle(HttpServletRequest request,
+                             HttpServletResponse response,
+                             Object handler) throws Exception {
+
+        // ==========【新增！必须加】放行OPTIONS预检请求，解决跨域问题 ==========
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+
+        // 1. 拿到当前请求的session
+        HttpSession session = request.getSession();
+        // 2. 从session中拿登录存入的用户信息（登录成功后我们会把user放到session，key叫loginUser）
+        Object loginUser = session.getAttribute("loginUser");
+
+        // 3. 判断：如果session里没有登录用户 → 未登录，拦截
+        if (loginUser == null) {
+            // 设置响应编码，防止中文乱码
+            response.setContentType("application/json;charset=utf-8");
+            // 构造统一返回结果：未登录
+            Result<Object> result = Result.fail(401, "未登录，请先登录");
+            // 把result转成json字符串写回前端
+            response.getWriter().write(OBJECT_MAPPER.writeValueAsString(result));
+            // 返回false，拦截，不进controller
+            return false;
+        }
+
+        // 有登录信息，放行
+        return true;
+    }
+
+    /**
+     * controller执行【之后】，视图渲染之前执行（我们这个项目暂时不用）
+     */
+    @Override
+    public void postHandle(HttpServletRequest request,
+                           HttpServletResponse response,
+                           Object handler,
+                           ModelAndView modelAndView) throws Exception {
+    }
+
+    /**
+     * 整个请求全部完成之后（最后执行，一般用来做资源释放）
+     */
+    @Override
+    public void afterCompletion(HttpServletRequest request,
+                                HttpServletResponse response,
+                                Object handler,
+                                Exception ex) throws Exception {
+    }
+}
