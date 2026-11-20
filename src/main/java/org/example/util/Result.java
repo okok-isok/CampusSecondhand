@@ -27,11 +27,4 @@ public class Result<T> {
         return error(500,msg);
     }
 
-    public static <T> Result<T> fail(int code, String msg) {
-        Result<T> r = new Result<>();
-        r.setCode(code);
-        r.setMsg(msg);
-        return r;
-    }
-
 }

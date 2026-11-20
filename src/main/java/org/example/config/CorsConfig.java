@@ -7,7 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class CorsConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**")
+        registry.addMapping("/**")
                 .allowCredentials(true) //允许携带Cookie(Session核心！)
                 .allowedOrigins("http://localhost:5173") //Vue默认vite端口
                 .allowedMethods("GET","POST","PUT","DELETE","PATCH","OPTIONS")

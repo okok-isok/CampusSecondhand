@@ -7,17 +7,28 @@ import org.example.service.UsersService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import org.example.entity.Wallets;
+import org.example.mapper.WalletsMapper;
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements UsersService {
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    private final WalletsMapper walletsMapper;
+
+    public UsersServiceImpl(WalletsMapper walletsMapper) {
+        this.walletsMapper = walletsMapper;
+    }
+
     @Override
+    @Transactional
     public Long register(Users users) {
         // 1.校验手机号唯一
         long count = lambdaQuery().eq(Users::getPhone, users.getPhone()).count();
         if(count > 0){
-            throw new RuntimeException("该手机号已经注册");
+            throw new org.springframework.dao.DuplicateKeyException("该手机号已经注册");
         }
         // 2.密码BCrypt加密存入passwordHash
         String hash = passwordEncoder.encode(users.getPasswordHash());
@@ -29,8 +40,16 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         if(!save){
             throw new RuntimeException("用户注册保存失败");
         }
-        // ✅重要：注册成功之后，需要往wallets表插入钱包记录，这里先抛出，下一个钱包模块实现。
+        // ✅重要：注册成功之后，需要往wallets表插入钱包记录，这里先抛出，下一个钱包模块实现
+        Wallets wallet = new Wallets();
+        wallet.setUserId(users.getId());
+
+        if (walletsMapper.insert(wallet) != 1) {
+            throw new IllegalStateException("创建钱包失败");
+        }
+
         return users.getId();
+
     }
 
     @Override
@@ -51,7 +70,7 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         }
         // 校验：必须审核通过 APPROVED，否则禁止登录
         if(!"APPROVED".equals(user.getAuditStatus())){
-            throw new RuntimeException("账号尚未审核通过，禁止登录");
+            throw new IllegalStateException("账号尚未审核通过，禁止登录");
         }
         return user;
     }

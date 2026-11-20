@@ -16,13 +16,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/**") //拦截全部接口
                 .excludePathPatterns(
-                        "/api/captchas", //验证码公开
-                        "/api/registrations", //注册公开
-                        "/api/session", //登录公开
-                        "/api/files/**", //图片读取公开
-                        "/api/products", //商品列表公开浏览
-                        "/api/products/*", //商品详情公开浏览
-                        "/api/shops/*" //店铺公开
+                        "/captchas", //验证码公开
+                        "/registrations", //注册公开
+                        "/session", //登录公开
+                        "/files/**", //图片读取公开
+                        "/products", //商品列表公开浏览
+                        "/products/*", //商品详情公开浏览
+                        "/shops/*" //店铺公开
                 );
     }
 }

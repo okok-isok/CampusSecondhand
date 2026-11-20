@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Data
 @TableName("users") // 复数users！！！
@@ -14,6 +15,7 @@ public class Users {
     private String role;
     private String name;
     private String phone;
+    @JsonProperty(value = "password", access = JsonProperty.Access.WRITE_ONLY)
     private String passwordHash; // 数据库 password_hash，不是password！！
     private String email;
     private String city;
