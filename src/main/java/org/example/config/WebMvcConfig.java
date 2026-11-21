@@ -20,8 +20,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/registrations", //注册公开
                         "/session", //登录公开
                         "/files/**", //图片读取公开
-                        "/products", //商品列表公开浏览
-                        "/products/*", //商品详情公开浏览
                         "/shops/*" //店铺公开
                 );
     }

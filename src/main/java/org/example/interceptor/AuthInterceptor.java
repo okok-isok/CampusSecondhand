@@ -35,6 +35,22 @@ public class AuthInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        String method = request.getMethod();
+        String path = request.getRequestURI()
+                .substring(request.getContextPath().length());
+
+        /*
+         * 商品浏览和商品详情允许匿名访问。
+         */
+        boolean publicProductRequest =
+                "GET".equalsIgnoreCase(method)
+                        && ("/products".equals(path)
+                        || path.matches("/products/[1-9][0-9]*"));
+
+        if (publicProductRequest) {
+            return true;
+        }
+
         // 1. 拿到当前请求的session
         HttpSession session = request.getSession(false);
         // 2. 从session中拿登录存入的用户信息（登录成功后我们会把user放到session，key叫loginUser）
