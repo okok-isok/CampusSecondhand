@@ -7,14 +7,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 
 @Configuration
-public class WebMvcConfig implements WebMvcConfigurer {
+public class WebMvcConfig implements WebMvcConfigurer {//`WebMvcConfigurer` 是 Spring MVC 提供的**回调接口**
     @Autowired
     private AuthInterceptor authInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // ========== 这一行：把拦截器注册到 registry ==========
         registry.addInterceptor(authInterceptor)
+                // 拦截规则：要拦截哪些路径
                 .addPathPatterns("/**") //拦截全部接口
+                // 放行白名单：不拦截哪些路径
                 .excludePathPatterns(
                         "/captchas", //验证码公开
                         "/registrations", //注册公开

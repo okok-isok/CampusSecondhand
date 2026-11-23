@@ -14,7 +14,7 @@ import org.example.service.impl.RechargeServiceImpl;
 
 import java.util.Map;
 
-@RestController
+@RestController//项目启动阶段，Spring 扫描所有 `@RestController` 类，以此找到匹配的那个 Controller
 public class WalletController {
 
     private final WalletServiceImpl walletService;

@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 
-@RestController
+@RestController//项目启动阶段，Spring 扫描所有 `@RestController` 类，以此找到匹配的那个 Controller
 public class AuthController {
     private final UsersService usersService;
     // SpringBoot3构造器注入,Spring 自动把已经创建好的 UsersServiceImpl 对象传进来赋值

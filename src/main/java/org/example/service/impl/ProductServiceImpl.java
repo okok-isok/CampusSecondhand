@@ -327,10 +327,14 @@ public class ProductServiceImpl implements ProductService {
         checkSeller(loginUser);
         validatePage(page, pageSize);
 
+        /*
+        处理view参数，判断view是否为空，是的话就默认为“ALL”，
+        不是就把前端传过来的view转大写
+         */
         String actualView =
                 view == null || view.isBlank()
                         ? "ALL"
-                        : view.toUpperCase();
+                        : view.toUpperCase();//转大写
 
         Set<String> allowedViews = Set.of(
                 "ALL",
@@ -412,9 +416,7 @@ public class ProductServiceImpl implements ProductService {
             );
         }
 
-        boolean validRole =
-                "USER".equals(user.getRole())
-                        || "MERCHANT".equals(user.getRole());
+        boolean validRole = "MERCHANT".equals(user.getRole());
 
         if (!validRole) {
             throw new ResponseStatusException(

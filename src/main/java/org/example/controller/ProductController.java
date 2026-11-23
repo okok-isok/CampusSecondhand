@@ -11,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
-@RestController
+@RestController//项目启动阶段，Spring 扫描所有 `@RestController` 类，以此找到匹配的那个 Controller 方法
 public class ProductController {
 
     private final ProductService productService;
@@ -29,7 +29,11 @@ public class ProductController {
     @PostMapping("/products")
     public ResponseEntity<?> create(
             @SessionAttribute("loginUser") Users loginUser,
-            @Valid @RequestBody ProductDto.ProductInput input) {
+            //`@SessionAttribute("loginUser")`：从 Session 里面取出登录时存的用户对象，
+            // **取不到直接 401，不需要自己判断 null**
+            @Valid @RequestBody ProductDto.ProductInput input
+            //`@RequestBody`：把前端 POST 的 JSON 请求体，自动转成 ProductInput record
+    ) {
 
         ProductDto.ProductResponse response =
                 productService.create(loginUser, input);
@@ -46,7 +50,7 @@ public class ProductController {
      */
     @GetMapping("/products")
     public ProductDto.ProductPage search(
-            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String keyword,//`required=false`代表可以不传
             @RequestParam(required = false) String category,
             @RequestParam(required = false) Long sellerId,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -72,8 +76,8 @@ public class ProductController {
      */
     @GetMapping("/products/{id}")
     public ProductDto.ProductResponse getDetail(
-            @PathVariable Long id,
-            @SessionAttribute(
+            @PathVariable Long id,//`@PathVariable`：路径变量
+            @SessionAttribute(//`required=false`：没登录也可以访问这个接口
                     value = "loginUser",
                     required = false
             ) Users loginUser) {
@@ -133,7 +137,7 @@ public class ProductController {
     /**
      * 商品接口自己的错误格式。
      */
-    @ExceptionHandler(ResponseStatusException.class)
+    @ExceptionHandler(ResponseStatusException.class)//控制器内异常处理器
     public ResponseEntity<?> handleBusinessError(
             ResponseStatusException ex) {
 
