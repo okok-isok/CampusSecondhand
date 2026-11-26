@@ -40,13 +40,14 @@ public class AuthInterceptor implements HandlerInterceptor {
                 .substring(request.getContextPath().length());
 
         /*
-         * 商品浏览和商品详情允许匿名访问。
+         * 商品列表、商品详情、商品评价允许匿名请求。
+         * 非公开商品是否可见，由 Service 进一步判断。
          */
         boolean publicProductRequest =
                 "GET".equalsIgnoreCase(method)
                         && ("/products".equals(path)
-                        || path.matches("/products/[1-9][0-9]*"));
-
+                        || path.matches("/products/[1-9][0-9]*")
+                        || path.matches("/products/[1-9][0-9]*/reviews"));
         if (publicProductRequest) {
             return true;
         }

@@ -319,6 +319,7 @@ public class ReturnServiceImpl implements ReturnService {
          * 卖家流水：撤销原来的净货款入账和冻结。
          * 买家流水：退实付金额并退回抵扣积分。
          */
+        //`.negate()` → 变成负数
         saveEntry(
                 seller, order.getId(), "SETTLEMENT_REVERSAL",
                 "return:seller:" + order.getId(),

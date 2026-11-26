@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.example.mapper.ReviewMapper;
 
 import java.math.BigDecimal;
 import java.time.ZoneId;
@@ -28,14 +29,17 @@ public class ProductServiceImpl implements ProductService {
     private final ProductMapper productMapper;
     private final ProductImageMapper productImageMapper;
     private final UsersMapper usersMapper;
+    private final ReviewMapper reviewMapper;
 
     public ProductServiceImpl(
             ProductMapper productMapper,
             ProductImageMapper productImageMapper,
-            UsersMapper usersMapper) {
+            UsersMapper usersMapper,
+            ReviewMapper reviewMapper) {
         this.productMapper = productMapper;
         this.productImageMapper = productImageMapper;
         this.usersMapper = usersMapper;
+        this.reviewMapper = reviewMapper;
     }
 
     /**
@@ -176,7 +180,13 @@ public class ProductServiceImpl implements ProductService {
                 loginUser != null
                         && "ADMIN".equals(loginUser.getRole());
 
-        if (!publicVisible && !owner && !admin) {
+        boolean historicalBuyer =
+                loginUser != null
+                        && reviewMapper.hasBought(
+                        loginUser.getId(),
+                        productId);
+
+        if (!publicVisible && !owner && !admin && !historicalBuyer) {
             /*
              * 对不可见商品统一返回 404，
              * 避免泄露商品是否存在。
@@ -646,7 +656,12 @@ public class ProductServiceImpl implements ProductService {
          * 当前阶段先返回文档允许的 0 和 null。
          */
         long sales = 0L;
-        Double positiveRate = null;
+        long reviewTotal = reviewMapper.countReviews(true, product.getId());
+        long positiveTotal = reviewMapper.countPositive(true, product.getId());
+
+        Double positiveRate = reviewTotal == 0
+                ? null
+                : (double) positiveTotal / reviewTotal;
 
         return new ProductDto.ProductResponse(
                 product.getId().toString(),
