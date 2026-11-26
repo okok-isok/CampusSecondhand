@@ -26,6 +26,75 @@ import java.util.Set;
 @Service
 public class ProductServiceImpl implements ProductService {
 
+    private Users requireAdmin(Users login) {
+        if (login == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
+        Users current = usersMapper.selectById(login.getId());
+        if (current == null || current.getDeletedAt() != null || !"ADMIN".equals(current.getRole())
+                || !"APPROVED".equals(current.getAuditStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅有效管理员可以审核商品");
+        }
+        return current;
+    }
+
+    @Override
+    public ProductDto.ProductPage adminList(Users login, String status, int page, int pageSize) {
+        Users admin = requireAdmin(login);
+        validatePage(page, pageSize);
+        var query = new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Product>();
+        if (status != null && !status.isBlank()) {
+            if (!Set.of("PENDING", "APPROVED", "REJECTED", "OFF_SHELF").contains(status)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品状态不合法");
+            }
+            query.eq("status", status);
+        }
+        long total = productMapper.selectCount(query);
+        query.orderByDesc("created_at", "id").last("LIMIT " + pageSize + " OFFSET " + ((long) (page - 1) * pageSize));
+        return new ProductDto.ProductPage(page, pageSize, total,
+                productMapper.selectList(query).stream().map(product -> toResponse(product, admin)).toList());
+    }
+
+    @Override
+    @Transactional
+    public ProductDto.ProductResponse audit(Users login, Long id, com.fasterxml.jackson.databind.JsonNode input) {
+        Users admin = requireAdmin(login);
+        if (id == null || id <= 0 || input == null || !input.isObject() || !input.path("approved").isBoolean()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提交有效商品 ID 和布尔类型 approved");
+        }
+        input.fieldNames().forEachRemaining(key -> {
+            if (!Set.of("approved", "reason").contains(key)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不允许提交字段：" + key);
+        });
+        boolean approved = input.get("approved").booleanValue();
+        if (input.has("reason") && (!input.get("reason").isTextual() || input.get("reason").asText().isBlank()
+                || input.get("reason").asText().length() > 255)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "审核原因必须为 1 至 255 字符");
+        }
+        if (!approved && !input.has("reason")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "拒绝必须填写原因");
+        Product product = productMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Product>()
+                .eq("id", id).last("FOR UPDATE"));
+        if (product == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在");
+        String status = approved ? "APPROVED" : "REJECTED";
+        String reason = approved ? null : input.get("reason").asText();
+        if (status.equals(product.getStatus()) && java.util.Objects.equals(reason, product.getAuditReason())) return toResponse(product, admin);
+        if (!"PENDING".equals(product.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT, "商品已审核或已下架，不能提交冲突的审核决定");
+        if (approved) {
+            Users seller = usersMapper.lockById(product.getSellerId());
+            if (seller == null || seller.getDeletedAt() != null || !"APPROVED".equals(seller.getAuditStatus())
+                    || !Set.of("USER", "MERCHANT").contains(seller.getRole())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "卖家已删除或未审核通过，不能通过商品审核");
+            }
+        }
+        var update = new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Product>();
+        var now = java.time.LocalDateTime.now();
+        update.eq("id", id).set("status", status).set("audit_reason", reason)
+                .set("audited_by", admin.getId()).set("audited_at", now);
+        productMapper.update(null, update);
+        product.setStatus(status);
+        product.setAuditReason(reason);
+        product.setAuditedBy(admin.getId());
+        product.setAuditedAt(now);
+        return toResponse(product, admin);
+    }
+
     private final ProductMapper productMapper;
     private final ProductImageMapper productImageMapper;
     private final UsersMapper usersMapper;
@@ -388,7 +457,7 @@ public class ProductServiceImpl implements ProductService {
                  * SOLD 需要订单模块统计已确认收货且未退款的商品。
                  * 在订单模块完成前暂时返回空列表。
                  */
-                    wrapper.eq(Product::getId, -1L);
+                    wrapper.inSql(Product::getId, "SELECT product_id FROM orders WHERE received_at IS NOT NULL AND status <> 'REFUNDED'");
 
             case "ALL" -> {
                 // 不额外添加状态条件
@@ -655,7 +724,7 @@ public class ProductServiceImpl implements ProductService {
          * sales 和 positiveRate 要等订单、评价模块完成后再查询。
          * 当前阶段先返回文档允许的 0 和 null。
          */
-        long sales = 0L;
+        long sales = productMapper.soldQuantity(product.getId());
         long reviewTotal = reviewMapper.countReviews(true, product.getId());
         long positiveTotal = reviewMapper.countPositive(true, product.getId());
 

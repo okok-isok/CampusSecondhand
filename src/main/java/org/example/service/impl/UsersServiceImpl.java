@@ -17,9 +17,11 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     private final WalletsMapper walletsMapper;
+    private final org.example.service.RegistrationFileService registrationFiles;
 
-    public UsersServiceImpl(WalletsMapper walletsMapper) {
+    public UsersServiceImpl(WalletsMapper walletsMapper, org.example.service.RegistrationFileService registrationFiles) {
         this.walletsMapper = walletsMapper;
+        this.registrationFiles = registrationFiles;
     }
 
     @Override
@@ -35,10 +37,22 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         users.setPasswordHash(hash);
         // 3.注册后状态：待审核 PENDING
         users.setAuditStatus("PENDING");
+        // 注册不能由客户端设置主键、审核信息或删除状态。
+        users.setId(null);
+        users.setMerchantLevel(null);
+        users.setAuditReason(null);
+        users.setAuditedBy(null);
+        users.setAuditedAt(null);
+        users.setDeletedAt(null);
+        users.setCreatedAt(null);
         // 保存用户
         boolean save = save(users);
         if(!save){
             throw new RuntimeException("用户注册保存失败");
+        }
+        if ("MERCHANT".equals(users.getRole())) {
+            registrationFiles.bind(users.getLicenseFileId(), "LICENSE", users.getId());
+            registrationFiles.bind(users.getIdentityFileId(), "IDENTITY", users.getId());
         }
         // ✅重要：注册成功之后，需要往wallets表插入钱包记录，这里先抛出，下一个钱包模块实现
         Wallets wallet = new Wallets();

@@ -4,6 +4,9 @@ import org.example.dto.ProductDto;
 import org.example.entity.Users;
 
 public interface ProductService {
+    ProductDto.ProductPage adminList(Users admin, String status, int page, int pageSize);
+
+    ProductDto.ProductResponse audit(Users admin, Long id, com.fasterxml.jackson.databind.JsonNode input);
 
     /**
      * 创建商品。

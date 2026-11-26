@@ -16,6 +16,8 @@ import org.springframework.web.servlet.ModelAndView;
 
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.example.service.UsersService users;
 
     // jackson序列化工具，用来把Result对象转成json返回给前端
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -58,6 +60,13 @@ public class AuthInterceptor implements HandlerInterceptor {
         Object loginUser = null;
         if (session != null) {
             loginUser = session.getAttribute("loginUser");
+            if (loginUser instanceof org.example.entity.Users user) {
+                var current = users.getById(user.getId());
+                if (current == null || current.getDeletedAt() != null || !"APPROVED".equals(current.getAuditStatus())) {
+                    session.invalidate();
+                    loginUser = null;
+                }
+            }
         }
 
         // 3. 判断：如果session里没有登录用户 → 未登录，拦截

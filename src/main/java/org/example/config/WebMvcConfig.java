@@ -22,6 +22,7 @@ public class WebMvcConfig implements WebMvcConfigurer {//`WebMvcConfigurer` 是 
                         "/captchas", //验证码公开
                         "/registrations", //注册公开
                         "/session", //登录公开
+                        "/admin/session", // 管理员登录，角色由认证接口校验
                         "/files/**", //图片读取公开
                         "/shops/*" //店铺公开
                 );

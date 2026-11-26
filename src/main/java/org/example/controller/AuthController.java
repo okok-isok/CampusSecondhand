@@ -3,6 +3,7 @@ package org.example.controller;
 import jakarta.servlet.http.HttpSession;
 import org.example.entity.Users;
 import org.example.service.UsersService;
+import org.example.service.CaptchaService;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -18,9 +19,33 @@ import java.util.UUID;
 @RestController//项目启动阶段，Spring 扫描所有 `@RestController` 类，以此找到匹配的那个 Controller
 public class AuthController {
     private final UsersService usersService;
+    private final CaptchaService captchaService;
+
+    public record LoginInput(String phone, String password, String captchaId, String captchaCode) {}
+
+    @GetMapping("/captchas")
+    public ResponseEntity<?> captcha(HttpServletRequest request) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(captchaService.create(request.getSession()));
+    }
+
+    @GetMapping("/session")
+    public ResponseEntity<?> session(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null || session.getAttribute("loginUser") == null) {
+            return ResponseEntity.status(401).body(Map.of("code", "UNAUTHENTICATED", "message", "请先登录"));
+        }
+        Object token = session.getAttribute("csrfToken");
+        if (token == null) {
+            token = UUID.randomUUID().toString();
+            session.setAttribute("csrfToken", token);
+        }
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(Map.of("csrfToken", token));
+    }
     // SpringBoot3构造器注入,Spring 自动把已经创建好的 UsersServiceImpl 对象传进来赋值
-    public AuthController(UsersService usersService) {
+    public AuthController(UsersService usersService, CaptchaService captchaService) {
         this.usersService = usersService;
+        this.captchaService = captchaService;
     }
 
     /**
@@ -38,6 +63,14 @@ public class AuthController {
                     Map.of("code", "INVALID_ROLE", "message", "注册角色必须为 USER 或 MERCHANT"));
         }
 
+        if ("MERCHANT".equals(users.getRole()) && (users.getShopName() == null || users.getShopName().isBlank()
+                || users.getLicenseFileId() == null || users.getIdentityFileId() == null)) {
+            return ResponseEntity.badRequest().body(Map.of("code", "INVALID_INPUT", "message", "商家必须填写店铺名并上传营业执照和身份证"));
+        }
+        if ("USER".equals(users.getRole()) && (users.getShopName() != null || users.getLicenseFileId() != null || users.getIdentityFileId() != null)) {
+            return ResponseEntity.badRequest().body(Map.of("code", "INVALID_INPUT", "message", "普通用户不能提交商家证件"));
+        }
+
         try {
             Long id = usersService.register(users);
             return ResponseEntity.status(201).body(
@@ -45,6 +78,10 @@ public class AuthController {
         } catch (DuplicateKeyException e) {
             return ResponseEntity.status(409).body(
                     Map.of("code", "REGISTRATION_CONFLICT", "message", "注册信息已存在"));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("code", "INVALID_INPUT", "message", e.getReason()));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            return ResponseEntity.badRequest().body(Map.of("code", "INVALID_INPUT", "message", "注册资料不完整或证件不存在，请检查后重试"));
         }
     }
 
@@ -52,15 +89,28 @@ public class AuthController {
      * POST /api/session 登录
      */
     @PostMapping("/session")
-    public ResponseEntity<?> login(@RequestBody Users form, HttpServletRequest request) {
-        if (form.getPhone() == null || form.getPasswordHash() == null) {
+    public ResponseEntity<?> login(@RequestBody LoginInput form, HttpServletRequest request) {
+        return login(form, request, false);
+    }
+
+    @PostMapping("/admin/session")
+    public ResponseEntity<?> adminLogin(@RequestBody LoginInput form, HttpServletRequest request) {
+        return login(form, request, true);
+    }
+
+    private ResponseEntity<?> login(LoginInput form, HttpServletRequest request, boolean adminOnly) {
+        if (form.phone() == null || !form.phone().matches("[0-9]{11}") || form.password() == null || form.password().isBlank()) {
             return ResponseEntity.badRequest().body(
                     Map.of("code", "INVALID_INPUT", "message", "请填写 phone 和 password"));
         }
 
+        if (!captchaService.verify(request.getSession(false), form.captchaId(), form.captchaCode())) {
+            return ResponseEntity.badRequest().body(Map.of("code", "INVALID_CAPTCHA", "message", "验证码错误或已过期，请刷新后重试"));
+        }
+
         Users user;
         try {
-            user = usersService.login(form.getPhone(), form.getPasswordHash());
+            user = usersService.login(form.phone(), form.password());
         } catch (IllegalStateException e) {
             return ResponseEntity.status(403).body(
                     Map.of("code", "AUDIT_DENIED", "message", e.getMessage()));
@@ -69,6 +119,10 @@ public class AuthController {
         if (user == null) {
             return ResponseEntity.status(401).body(
                     Map.of("code", "INVALID_CREDENTIALS", "message", "手机号或密码错误"));
+        }
+
+        if (adminOnly && !"ADMIN".equals(user.getRole())) {
+            return ResponseEntity.status(403).body(Map.of("code", "FORBIDDEN", "message", "此入口仅允许管理员登录"));
         }
 
         Map<String, Object> profile = new LinkedHashMap<>();
