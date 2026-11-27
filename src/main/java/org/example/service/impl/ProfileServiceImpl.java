@@ -22,7 +22,7 @@ public class ProfileServiceImpl implements ProfileService {
             "email", "email", "city", "city", "gender", "gender",
             "bankAccount", "bank_account", "shopName", "shop_name");
     private final UsersMapper usersMapper;
-    private final Validator validator;
+    private final Validator validator;//Jakarta 校验框架，用来校验邮箱格式
 
     public ProfileServiceImpl(UsersMapper usersMapper, Validator validator) {
         this.usersMapper = usersMapper;
@@ -85,6 +85,7 @@ public class ProfileServiceImpl implements ProfileService {
             update.set(COLUMNS.get(field), value);
         });
         usersMapper.update(null, update);
+        //第一个参数传 null：代表不要传入实体对象，完全使用 UpdateWrapper 组装 where 和 set；
         return getProfile(userId);
     }
 

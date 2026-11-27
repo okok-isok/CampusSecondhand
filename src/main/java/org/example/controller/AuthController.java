@@ -23,14 +23,16 @@ public class AuthController {
 
     public record LoginInput(String phone, String password, String captchaId, String captchaCode) {}
 
+    //获取图片验证码
     @GetMapping("/captchas")
     public ResponseEntity<?> captcha(HttpServletRequest request) {
+        //`Cache‑Control:no‑store`告诉浏览器**不要缓存验证码图片**
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(captchaService.create(request.getSession()));
     }
 
     // 页面刷新或其他标签页重新登录后，前端可获取当前 Cookie 对应的 CSRF 令牌。
-    @GetMapping("/session")
+    @GetMapping("/session")//获取 CSRF 令牌
     public ResponseEntity<?> session(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session == null || session.getAttribute("loginUser") == null) {
@@ -106,6 +108,7 @@ public class AuthController {
                     Map.of("code", "INVALID_INPUT", "message", "请填写 phone 和 password"));
         }
 
+        // 校验图片验证码
         if (!captchaService.verify(request.getSession(false), form.captchaId(), form.captchaCode())) {
             return ResponseEntity.badRequest().body(Map.of("code", "INVALID_CAPTCHA", "message", "验证码错误或已过期，请刷新后重试"));
         }
@@ -147,6 +150,7 @@ public class AuthController {
 
         HttpSession session = request.getSession();
         // 登录成功后轮换会话 ID，防止沿用登录前的会话标识；同时生成新的 CSRF 令牌。
+        // Servlet 安全 API：登录成功生成新 sessionId，**防止会话固定漏洞**
         request.changeSessionId();
         String token = UUID.randomUUID().toString();
         user.setPasswordHash(null);
@@ -175,7 +179,7 @@ public class AuthController {
                     Map.of("code", "INVALID_CSRF_TOKEN", "message", "登录令牌缺失或无效"));
         }
 
-        session.invalidate();
+        session.invalidate();//销毁整个session，清除全部session数据，实现登出
         return ResponseEntity.noContent().build();
     }
     @ExceptionHandler(HttpMessageNotReadableException.class)

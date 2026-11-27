@@ -25,15 +25,16 @@ public class ProfileController {
 
     @GetMapping("/me")
     public Map<String, Object> getMe(HttpServletRequest request) {
-        Users loginUser = currentUser(request);
+        Users loginUser = currentUser(request);//本类私有工具方法，从 session 取出登录用户
         return profile(profileService.getProfile(loginUser.getId()));
+        //静态工具，把 Users 实体转成对外输出的 Map（脱敏、时间转换）
     }
 
     @PatchMapping("/me")
     public ResponseEntity<?> updateMe(HttpServletRequest request, @RequestBody JsonNode body) {
         Users loginUser = currentUser(request);
         HttpSession session = request.getSession(false);
-        String token = request.getHeader("X-CSRF-Token");
+        String token = request.getHeader("X-CSRF-Token");//读取请求头 CSRF 令牌
         if (token == null || token.isBlank() || !token.equals(session.getAttribute("csrfToken"))) {
             return ResponseEntity.status(403).body(
                     Map.of("code", "INVALID_CSRF_TOKEN", "message", "CSRF 令牌缺失或无效"));
@@ -46,6 +47,8 @@ public class ProfileController {
 
     private Users currentUser(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
+        //instanceof Users user Java17 模式匹配：
+        // 如果 session 存的对象是 Users 类型，直接赋值给 user 变量。
         if (session == null || !(session.getAttribute("loginUser") instanceof Users user)
                 || user.getId() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录，请先登录");
