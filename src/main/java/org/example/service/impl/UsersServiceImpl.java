@@ -50,11 +50,12 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         if(!save){
             throw new RuntimeException("用户注册保存失败");
         }
+        // 用户保存后才有用户 ID；证件绑定与用户、钱包创建共用注册事务，失败一起回滚。
         if ("MERCHANT".equals(users.getRole())) {
             registrationFiles.bind(users.getLicenseFileId(), "LICENSE", users.getId());
             registrationFiles.bind(users.getIdentityFileId(), "IDENTITY", users.getId());
         }
-        // ✅重要：注册成功之后，需要往wallets表插入钱包记录，这里先抛出，下一个钱包模块实现
+        // 注册时同时创建钱包；未显式设置的余额、冻结额和积分由数据库默认值初始化。
         Wallets wallet = new Wallets();
         wallet.setUserId(users.getId());
 

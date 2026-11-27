@@ -13,6 +13,7 @@ import java.util.Map;
 public class OrderController {
     private final OrderService orders;
     public OrderController(OrderService orders) { this.orders = orders; }
+    // 写操作先确认登录，再匹配会话中的 CSRF 令牌；读操作只需要确认登录。
     private Long writer(HttpServletRequest request) {
         Long id = userId(request);
         String token = request.getHeader("X-CSRF-Token");

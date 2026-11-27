@@ -16,6 +16,7 @@ import java.util.UUID;
 @Service
 public class RegistrationFileServiceImpl implements RegistrationFileService {
     @Override
+    // 已审核商品图片公开；其他文件仅向有效所有者、管理员或符合条件的历史买家提供。
     public ImageContent read(String id, Long viewerId) {
         if (id == null || !id.matches("[0-9a-fA-F-]{36}")) throw notFound();
         var rows = jdbc.queryForList("SELECT owner_id,purpose,storage_key,content_type FROM uploaded_files WHERE id=?", id);
@@ -40,6 +41,7 @@ public class RegistrationFileServiceImpl implements RegistrationFileService {
         String type = (String) file.get("content_type");
         if (!Set.of("image/png", "image/jpeg").contains(type)) throw notFound();
         try {
+            // 同时检查规范化路径和真实路径，避免存储键或符号链接指向上传目录之外。
             Path path = directory.resolve((String) file.get("storage_key")).normalize();
             if (!path.startsWith(directory) || !Files.isRegularFile(path)
                     || !path.toRealPath().startsWith(directory.toRealPath())) throw notFound();
@@ -73,6 +75,7 @@ public class RegistrationFileServiceImpl implements RegistrationFileService {
         return store("PRODUCT", file, ownerId);
     }
 
+    // 扩展名和客户端 MIME 类型不可作为依据：实际解码图片，校验格式、体积及像素数量。
     private String store(String purpose, MultipartFile file, Long ownerId) {
         if (file.isEmpty() || file.getSize() > 5 * 1024 * 1024) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "图片不能为空且不得超过 5 MiB");
@@ -98,6 +101,7 @@ public class RegistrationFileServiceImpl implements RegistrationFileService {
                 } finally { reader.dispose(); }
             }
             Files.createDirectories(directory);
+            // 用随机 UUID 命名且禁止覆盖；文件系统不参与数据库事务，登记失败需手动删文件。
             Files.write(destination, bytes, StandardOpenOption.CREATE_NEW);
             try {
                 jdbc.update("INSERT INTO uploaded_files(id,purpose,storage_key,content_type,size_bytes,owner_id) VALUES(?,?,?,?,?,?)",
@@ -113,6 +117,7 @@ public class RegistrationFileServiceImpl implements RegistrationFileService {
     }
 
     @Override
+    // 注册事务中执行条件更新：文件用途必须匹配且尚未绑定；更新不到一行就拒绝注册。
     public void bind(String id, String purpose, Long userId) {
         if (id == null || jdbc.update("UPDATE uploaded_files SET owner_id=? WHERE id=? AND purpose=? AND owner_id IS NULL",
                 userId, id, purpose) != 1) {

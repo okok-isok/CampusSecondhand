@@ -17,6 +17,7 @@ import java.util.Set;
 
 @Service
 public class ProfileServiceImpl implements ProfileService {
+    // JSON 字段名到数据库列名的白名单：角色、审核状态等不允许通过个人资料接口修改。
     private static final Map<String, String> COLUMNS = Map.of(
             "email", "email", "city", "city", "gender", "gender",
             "bankAccount", "bank_account", "shopName", "shop_name");

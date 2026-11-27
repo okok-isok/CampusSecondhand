@@ -30,6 +30,7 @@ public class AdminProductController {
         return products.adminList(currentUser(request), status, page, pageSize);
     }
 
+    // 控制器负责 CSRF；Service 再从数据库确认管理员身份并锁定商品执行审核。
     @PutMapping("/{id}/audit")
     public ResponseEntity<?> audit(HttpServletRequest request, @PathVariable Long id, @RequestBody JsonNode input) {
         Users user = currentUser(request);

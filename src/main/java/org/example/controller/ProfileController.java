@@ -53,6 +53,7 @@ public class ProfileController {
         return user;
     }
 
+    // 响应字段显式列出，避免直接序列化 Users 时泄露密码哈希等内部字段。
     public static Map<String, Object> profile(Users user) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", user.getId().toString());

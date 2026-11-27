@@ -16,9 +16,11 @@ public class CaptchaServiceImpl implements CaptchaService {
     private static final String KEY = "imageCaptcha";
     private static final String LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     private final SecureRandom random = new SecureRandom();
+    // 答案只保存在服务端 Session；返回前端的 Challenge 仅包含编号、图片和有效期。
     private record Answer(String id, String code, long expiresAt) implements java.io.Serializable {}
 
     @Override
+    // 每次创建随机四位字符并绘制 PNG；刷新会覆盖该会话的旧验证码。
     public Challenge create(HttpSession session) {
         StringBuilder code = new StringBuilder();
         for (int i = 0; i < 4; i++) code.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
@@ -49,6 +51,7 @@ public class CaptchaServiceImpl implements CaptchaService {
     }
 
     @Override
+    // 同一会话内同步“读取并删除”：成功或失败都只允许尝试一次，且不能跨会话使用。
     public boolean verify(HttpSession session, String id, String code) {
         if (session == null) return false;
         synchronized (session) {

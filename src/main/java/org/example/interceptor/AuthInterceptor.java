@@ -61,6 +61,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (session != null) {
             loginUser = session.getAttribute("loginUser");
             if (loginUser instanceof org.example.entity.Users user) {
+                // Session 可能仍保存旧用户信息；每次受保护请求复查数据库，封禁/删除后拒绝访问。
                 var current = users.getById(user.getId());
                 if (current == null || current.getDeletedAt() != null || !"APPROVED".equals(current.getAuditStatus())) {
                     session.invalidate();

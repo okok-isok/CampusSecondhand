@@ -17,6 +17,7 @@ public class AdminUsersController {
     private final UsersService users;
     public AdminUsersController(AdminUsersService admins, UsersService users) { this.admins = admins; this.users = users; }
 
+    // 从数据库重新确认管理员身份和账号状态，不能仅信任旧 Session 或前端菜单。
     private Users requireAdmin(HttpSession session) {
         if (!(session.getAttribute("loginUser") instanceof Users login)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
         Users current = users.getById(login.getId());

@@ -37,6 +37,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    // 管理员列表可查看待审核等非公开状态；普通浏览列表仍只展示审核通过的商品。
     public ProductDto.ProductPage adminList(Users login, String status, int page, int pageSize) {
         Users admin = requireAdmin(login);
         validatePage(page, pageSize);
@@ -69,6 +70,7 @@ public class ProductServiceImpl implements ProductService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "审核原因必须为 1 至 255 字符");
         }
         if (!approved && !input.has("reason")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "拒绝必须填写原因");
+        // 锁定商品后判断状态；相同决定重试返回原结果，冲突决定返回 409。
         Product product = productMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Product>()
                 .eq("id", id).last("FOR UPDATE"));
         if (product == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在");
@@ -455,7 +457,7 @@ public class ProductServiceImpl implements ProductService {
             case "SOLD" ->
                 /*
                  * SOLD 需要订单模块统计已确认收货且未退款的商品。
-                 * 在订单模块完成前暂时返回空列表。
+                 * 下单但未收货不计入已售出；完成退款后从该统计中排除。
                  */
                     wrapper.inSql(Product::getId, "SELECT product_id FROM orders WHERE received_at IS NOT NULL AND status <> 'REFUNDED'");
 
@@ -495,7 +497,8 @@ public class ProductServiceImpl implements ProductService {
             );
         }
 
-        boolean validRole = "MERCHANT".equals(user.getRole());
+        // 普通用户与商家都可以作为卖家；此检查由发布、修改、下架和个人商品列表共用。
+        boolean validRole = "USER".equals(user.getRole()) || "MERCHANT".equals(user.getRole());
 
         if (!validRole) {
             throw new ResponseStatusException(
@@ -721,8 +724,8 @@ public class ProductServiceImpl implements ProductService {
         }
 
         /*
-         * sales 和 positiveRate 要等订单、评价模块完成后再查询。
-         * 当前阶段先返回文档允许的 0 和 null。
+         * 销量统计已收货且未退款的订单数量；好评率由评价统计计算。
+         * 没有评价时返回 null，表示尚无评价数据。
          */
         long sales = productMapper.soldQuantity(product.getId());
         long reviewTotal = reviewMapper.countReviews(true, product.getId());

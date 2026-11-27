@@ -23,7 +23,7 @@ public class WebMvcConfig implements WebMvcConfigurer {//`WebMvcConfigurer` 是 
                         "/registrations", //注册公开
                         "/session", //登录公开
                         "/admin/session", // 管理员登录，角色由认证接口校验
-                        "/files/**", //图片读取公开
+                        "/files/**", // 允许进入上传/读取控制器，具体上传权限及私有文件访问由业务层校验
                         "/shops/*" //店铺公开
                 );
     }

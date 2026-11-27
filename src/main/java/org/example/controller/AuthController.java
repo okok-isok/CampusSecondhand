@@ -29,6 +29,7 @@ public class AuthController {
                 .body(captchaService.create(request.getSession()));
     }
 
+    // 页面刷新或其他标签页重新登录后，前端可获取当前 Cookie 对应的 CSRF 令牌。
     @GetMapping("/session")
     public ResponseEntity<?> session(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
@@ -98,6 +99,7 @@ public class AuthController {
         return login(form, request, true);
     }
 
+    // 普通登录与管理员登录共用流程；adminOnly 额外限制 ADMIN 角色，并非由前端决定权限。
     private ResponseEntity<?> login(LoginInput form, HttpServletRequest request, boolean adminOnly) {
         if (form.phone() == null || !form.phone().matches("[0-9]{11}") || form.password() == null || form.password().isBlank()) {
             return ResponseEntity.badRequest().body(
@@ -144,6 +146,7 @@ public class AuthController {
                 .atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime());
 
         HttpSession session = request.getSession();
+        // 登录成功后轮换会话 ID，防止沿用登录前的会话标识；同时生成新的 CSRF 令牌。
         request.changeSessionId();
         String token = UUID.randomUUID().toString();
         user.setPasswordHash(null);

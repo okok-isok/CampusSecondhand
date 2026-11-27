@@ -23,6 +23,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
     @Override
     @Transactional
+    // 只接受资料白名单字段；持有用户行锁后校验和更新，未提交字段保持原值。
     public Users edit(Long id, JsonNode input) {
         Users target = users.lockById(id);
         if (target == null || target.getDeletedAt() != null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在");
@@ -63,6 +64,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
     @Override
     @Transactional
+    // 逻辑删除保留历史订单关联；同时下架在售商品。已有会话在后续受保护请求中失效。
     public void delete(Long id) {
         Users target = users.lockById(id);
         if (target == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在");
@@ -100,6 +102,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
     @Override
     @Transactional
+    // 审核写入决定、操作人和时间；商家通过时必须指定等级，拒绝时必须说明原因。
     public Users audit(Long id, Long adminId, JsonNode input) {
         if (input == null || !input.isObject() || !input.path("approved").isBoolean()) throw invalid("approved 必须是布尔值");
         input.fieldNames().forEachRemaining(key -> {
